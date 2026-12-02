@@ -228,6 +228,14 @@ return {
         -- ts_ls = {},
         --
 
+        -- Typst. See https://myriad-dreamin.github.io/tinymist/config/neovim.html
+        tinymist = {
+          settings = {
+            formatterMode = 'typstyle', -- format with typstyle via LSP (picked up by conform's lsp_format = 'fallback')
+            exportPdf = 'never', -- live view is handled by typst-preview.nvim; use :LspTinymistExportPdf for a PDF
+          },
+        },
+
         lua_ls = {
           -- cmd = { ... },
           -- filetypes = { ... },
@@ -263,19 +271,21 @@ return {
       })
       require('mason-tool-installer').setup { ensure_installed = ensure_installed }
 
+      -- Register the per-server overrides above. `vim.lsp.config` merges them on top of
+      -- nvim-lspconfig's defaults (lsp/<server>.lua). mason-lspconfig v2 then calls
+      -- `vim.lsp.enable` for every Mason-installed server (`automatic_enable`, on by default).
+      -- (mason-lspconfig v2 removed the old `handlers` option, so settings must be passed this way.)
+      for server_name, server in pairs(servers) do
+        -- This handles overriding only values explicitly passed
+        -- by the server configuration above. Useful when disabling
+        -- certain features of an LSP (for example, turning off formatting for ts_ls)
+        server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
+        vim.lsp.config(server_name, server)
+      end
+
       require('mason-lspconfig').setup {
         ensure_installed = {}, -- explicitly set to an empty table (Kickstart populates installs via mason-tool-installer)
         automatic_installation = false,
-        handlers = {
-          function(server_name)
-            local server = servers[server_name] or {}
-            -- This handles overriding only values explicitly passed
-            -- by the server configuration above. Useful when disabling
-            -- certain features of an LSP (for example, turning off formatting for ts_ls)
-            server.capabilities = vim.tbl_deep_extend('force', {}, capabilities, server.capabilities or {})
-            require('lspconfig')[server_name].setup(server)
-          end,
-        },
       }
     end,
   },
